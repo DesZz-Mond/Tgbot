@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<script>
+    // Инициализация Telegram
+    document.addEventListener("DOMContentLoaded", () => {
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // Разворачивает приложение на весь экран
+        tg.ready();  // Сообщает Telegram, что приложение готово
+    });
+</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)">
+    <title>MB-202 | Hub</title>
+    
+    <!-- Phosphor Icons for premium look -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] },
+                    colors: {
+                        brand: { 50: '#eff6ff', 100: '#dbeafe', 400: '#60a5fa', 500: '#3b82f6', 600: '#2563eb', 900: '#1e3a8a' },
+                        surface: { light: '#f8fafc', dark: '#09090b' },
+                        card: { light: '#ffffff', dark: '#18181b' }
+                    },
+                    boxShadow: {
+                        'ios': '0 8px 30px rgba(0,0,0,0.04)',
+                        'ios-dark': '0 8px 30px rgba(0,0,0,0.2)',
+                        'float': '0 20px 40px -10px rgba(99,102,241,0.15)',
+                    },
+                    animation: {
+                        'slide-up': 'slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                        'fade-in': 'fadeIn 0.3s ease-out forwards',
+                    },
+                    keyframes: {
+                        slideUp: { '0%': { transform: 'translateY(20px)', opacity: 0 }, '100%': { transform: 'translateY(0)', opacity: 1 } },
+                        fadeIn: { '0%': { opacity: 0 }, '100%': { opacity: 1 } }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+        
+        body { 
+            -webkit-tap-highlight-color: transparent; 
+            overscroll-behavior-y: none; /* Запобігає pull-to-refresh ефекту браузера */
+        }
+        
+        /* Скролбари в стилі Mac */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(156, 163, 175, 0.5); border-radius: 10px; }
+        .dark ::-webkit-scrollbar-thumb { background: rgba(82, 82, 91, 0.5); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+
+        /* Сітки */
+        .schedule-grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+        @media (min-width: 768px) { .schedule-grid { grid-template-columns: repeat(2, 1fr); gap: 1.5rem; } }
+        @media (min-width: 1280px) { .schedule-grid { grid-template-columns: repeat(3, 1fr); } }
+
+        /* Картки пар */
+        .pair-card {
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        .pair-card::before {
+            content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+            border-radius: 4px 0 0 4px;
+        }
+        .pair-general::before { background-color: #6366f1; }
+        .pair-elective::before { background-color: #f59e0b; }
+        .pair-lang::before { background-color: #10b981; }
+
+        /* Ефекти скла */
+        .glass { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
+        .dark .glass { background: rgba(24, 24, 27, 0.8); border-color: rgba(63, 63, 70, 0.3); }
+        
+        /* Нижня панель для iOS (з урахуванням полоски) */
+        .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 20px); }
+
+        /* Анімація вкладок */
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+
+        /* Мобільні модалки (з'являються знизу) */
+        @media (max-width: 639px) {
+            .mobile-bottom-sheet {
+                align-items: flex-end;
+                padding: 0;
+            }
+            .mobile-bottom-sheet > div {
+                border-radius: 2rem 2rem 0 0;
+                animation: sheetUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            }
+            @keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        }
+    </style>
+</head>
+<body class="bg-surface-light text-slate-900 dark:bg-surface-dark dark:text-zinc-100 transition-colors duration-300 antialiased h-screen overflow-hidden flex flex-col md:flex-row">
+
+    <!-- Екран авторизації -->
+    <div id="auth-screen" class="fixed inset-0 z-[200] bg-surface-light/90 dark:bg-surface-dark/90 backdrop-blur-2xl flex flex-col items-center justify-center p-6 hidden">
+        <div class="w-full max-w-md bg-card-light dark:bg-card-dark rounded-[2.5rem] shadow-ios dark:shadow-ios-dark border border-slate-100 dark:border-zinc-800 text-center animate-slide-up relative">
+            
+            <!-- Background blurs (separated to avoid clipping the dropdown) -->
+            <div class="absolute inset-0 overflow-hidden rounded-[2.5rem] pointer-events-none">
+                <div class="absolute -top-24 -right-24 w-48 h-48 bg-indigo-500/20 blur-3xl rounded-full"></div>
+                <div class="absolute -bottom-24 -left-24 w-48 h-48 bg-violet-500/20 blur-3xl rounded-full"></div>
+            </div>
+            
+            <div class="relative z-10 p-8 sm:p-10">
+                <div class="w-24 h-24 bg-gradient-to-tr from-indigo-500 to-violet-500 rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-float transform rotate-3">
+                    <span class="text-5xl drop-shadow-md">🎓</span>
+                </div>
+                <h1 class="text-3xl font-extrabold mb-3 tracking-tight">MB-202 Hub</h1>
+                <p class="text-slate-500 dark:text-slate-400 text-sm mb-8 font-medium">Знайдіть себе у списку для входу</p>
+                
+                <div class="relative text-left">
+                    <i class="ph ph-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-xl text-slate-400"></i>
+                    <input type="text" id="auth-search" oninput="filterAuthList()" placeholder="Пошук ПІБ..." 
+                        class="w-full pl-12 pr-4 py-4 bg-slate-50 dark:bg-zinc-800/80 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-500 transition font-bold text-base border border-slate-200 dark:border-zinc-700 placeholder-slate-400 shadow-inner relative z-10">
+                    <div id="auth-list" class="absolute left-0 right-0 mt-2 max-h-[35vh] overflow-y-auto bg-card-light dark:bg-card-dark border border-slate-200 dark:border-zinc-700 rounded-2xl shadow-xl z-50 hidden custom-scroll divide-y divide-slate-100 dark:divide-zinc-800"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SIDEBAR (ДЛЯ ПК) -->
+    <aside class="hidden md:flex flex-col w-72 bg-card-light dark:bg-card-dark border-r border-slate-200 dark:border-zinc-800 h-full relative z-40 transition-colors">
+        <!-- Лого та Профіль -->
+        <div class="p-6 border-b border-slate-100 dark:border-zinc-800/80">
+            <div class="flex items-center gap-3 mb-6">
+                <div class="w-10 h-10 bg-gradient-to-br from-indigo-600 to-violet-600 rounded-xl flex items-center justify-center text-white shadow-md">
+                    <span class="text-lg font-black">M</span>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-lg tracking-tight leading-none">Портал</h1>
+                    <span class="text-[10px] font-bold text-indigo-500 uppercase tracking-widest">MB-202</span>
+                </div>
+            </div>
+            
+            <div class="bg-slate-50 dark:bg-zinc-800/50 p-3 rounded-2xl border border-slate-200/50 dark:border-zinc-700/50 flex items-center gap-3">
+                <div id="pc-user-avatar" class="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black text-sm shrink-0"></div>
+                <div class="overflow-hidden">
+                    <div id="pc-user-name" class="text-xs font-bold truncate text-slate-800 dark:text-zinc-200"></div>
+                    <div id="pc-user-role" class="text-[10px] text-slate-500 dark:text-slate-400">Студент</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Навігація ПК -->
+        <nav class="flex-1 overflow-y-auto p-4 space-y-1 custom-scroll">
+            <p class="px-4 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2 mt-2">Розклад</p>
+            <button onclick="switchView('schedule')" id="nav-pc-schedule" class="nav-btn-pc w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
+                <i class="ph ph-user text-xl"></i> Мій Розклад
+            </button>
+            <button onclick="switchView('main')" id="nav-pc-main" class="nav-btn-pc w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
+                <i class="ph ph-calendar-blank text-xl"></i> Основний
+            </button>
+            <button onclick="switchView('lectures')" id="nav-pc-lectures" class="nav-btn-pc w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
+                <i class="ph ph-books text-xl"></i> Начитка
+            </button>
+
+            <p class="px-4 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2 mt-6">Ресурси групи</p>
+            <button onclick="switchView('homework')" id="nav-pc-homework" class="nav-btn-pc w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
+                <i class="ph ph-pencil-simple-line text-xl"></i> Історія Д/з
+            </button>
+            <button onclick="switchView('materials')" id="nav-pc-materials" class="nav-btn-pc w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
+                <i class="ph ph-folder text-xl"></i> Матеріали
+            </button>
+            <button onclick="switchView('register')" id="nav-pc-register" class="nav-btn-pc w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
+                <i class="ph ph-users text-xl"></i> Реєстр групи
+            </button>
+        </nav>
+
+        <!-- Низ Sidebar -->
+        <div class="p-4 border-t border-slate-100 dark:border-zinc-800/80 flex gap-2">
+            <button onclick="toggleDarkMode()" class="flex-1 py-3 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-zinc-700 transition flex items-center justify-center gap-2 font-bold text-xs">
+                <i class="ph ph-moon text-lg" id="pc-dark-icon"></i> Тема
+            </button>
+            <button onclick="logout()" class="py-3 px-4 rounded-xl bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 transition flex items-center justify-center">
+                <i class="ph ph-sign-out text-lg"></i>
+            </button>
+        </div>
+    </aside>
+
+    <!-- ГОЛОВНА РОБОЧА ЗОНА -->
+    <div class="flex-1 flex flex-col h-full relative overflow-hidden">
+        
+        <!-- МОБІЛЬНИЙ ХЕДЕР -->
+        <header class="md:hidden glass border-b border-slate-200/50 dark:border-zinc-800/50 sticky top-0 z-30 px-4 py-3 flex justify-between items-center safe-top">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 bg-gradient-to-br from-indigo-600 to-violet-600 rounded-lg flex items-center justify-center text-white shadow-sm">
+                    <span class="text-sm font-black">M</span>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-sm tracking-tight leading-none text-slate-800 dark:text-zinc-100">MB-202</h1>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="toggleDarkMode()" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-slate-600 dark:text-slate-300">
+                    <i class="ph ph-moon text-lg" id="mob-dark-icon"></i>
+                </button>
+                <div id="mob-user-avatar" onclick="logout()" class="w-9 h-9 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-black text-xs cursor-pointer"></div>
+            </div>
+        </header>
+
+        <!-- ЗОНА КОНТЕНТУ (Скролиться) -->
+        <main class="flex-1 overflow-y-auto custom-scroll p-4 sm:p-6 lg:p-8 pb-32 md:pb-8 relative scroll-smooth" id="main-scroll-area">
+            
+            <!-- Live Widget (Premium Apple Watch Style) -->
+            <div id="live-widget" class="bg-card-light dark:bg-card-dark p-6 sm:p-8 rounded-[2rem] shadow-ios dark:shadow-ios-dark mb-8 border border-slate-100 dark:border-zinc-800 relative overflow-hidden group">
+                <div class="absolute inset-0 bg-gradient-to-br from-indigo-500/5 to-violet-500/5 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+                <div class="absolute -right-20 -top-20 w-64 h-64 bg-indigo-500/10 dark:bg-indigo-500/5 blur-3xl rounded-full pointer-events-none"></div>
+                
+                <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
+                    <div class="flex items-center gap-5 w-full">
+                        <div class="relative w-16 h-16 shrink-0">
+                            <div class="absolute inset-0 bg-indigo-500 rounded-2xl animate-pulse opacity-20"></div>
+                            <div class="absolute inset-0 bg-gradient-to-br from-indigo-500 to-violet-600 rounded-2xl flex items-center justify-center text-white shadow-lg">
+                                <i class="ph ph-lightning text-3xl"></i>
+                            </div>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="relative flex h-2 w-2">
+                                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                                  <span class="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+                                </span>
+                                <h3 class="text-slate-500 dark:text-slate-400 text-[10px] font-extrabold uppercase tracking-[0.2em]">Поточний статус</h3>
+                            </div>
+                            <div id="current-pair-text" class="text-xl sm:text-2xl font-extrabold text-slate-800 dark:text-zinc-100 leading-tight truncate">...</div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-slate-50 dark:bg-zinc-800/50 px-8 py-4 rounded-2xl text-center min-w-[180px] w-full md:w-auto border border-slate-100 dark:border-zinc-700/50 shadow-inner">
+                        <p id="timer-label" class="text-[9px] font-bold uppercase tracking-widest text-slate-400 mb-1">До події</p>
+                        <p id="elapsed-timer" class="text-3xl font-mono font-black text-indigo-600 dark:text-indigo-400 tracking-tight">00:00:00</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ЗОНИ В КЛАДОК (Рендеряться тут) -->
+            <div id="views-container">
+                
+                <!-- ПЕРСОНАЛЬНИЙ РОЗКЛАД -->
+                <div id="view-schedule" class="tab-content active">
+                    <div class="mb-8 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+                        <div>
+                            <span id="date-today-label" class="text-[11px] font-extrabold uppercase tracking-widest text-indigo-500 mb-2 block">Сьогодні</span>
+                            <h2 class="text-3xl font-extrabold tracking-tight" id="active-student-name-title">Розклад</h2>
+                        </div>
+                        <div class="flex bg-slate-100 dark:bg-zinc-800 p-1 rounded-xl w-full md:w-auto shadow-inner">
+                            <button onclick="setPersonalMode('lectures')" id="btn-mode-lec" class="flex-1 md:flex-none px-6 py-2.5 rounded-lg text-[11px] font-bold uppercase transition">Начитка</button>
+                            <button onclick="setPersonalMode('main')" id="btn-mode-main" class="flex-1 md:flex-none px-6 py-2.5 rounded-lg text-[11px] font-bold uppercase transition">Основний</button>
+                        </div>
+                    </div>
+                    <div id="personal-week-area" class="mb-6"></div>
+                    <div id="schedule-grid" class="schedule-grid"></div>
+                </div>
+
+                <!-- ОСНОВНИЙ РОЗКЛАД -->
+                <div id="view-main" class="tab-content">
+                    <div class="mb-8 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+                        <div>
+                            <h2 class="text-3xl font-extrabold tracking-tight mb-1">Основний</h2>
+                            <p class="text-sm text-slate-500 font-medium">Семестровий розклад групи</p>
+                        </div>
+                        <div class="flex bg-slate-100 dark:bg-zinc-800 p-1 rounded-xl w-full md:w-auto shadow-inner" id="main-week-toggle">
+                            <button onclick="setMainViewWeek('upper')" id="btn-upper" class="flex-1 md:flex-none px-6 py-2.5 rounded-lg text-[11px] font-bold uppercase transition">Верхній</button>
+                            <button onclick="setMainViewWeek('lower')" id="btn-lower" class="flex-1 md:flex-none px-6 py-2.5 rounded-lg text-[11px] font-bold uppercase transition">Нижній</button>
+                        </div>
+                    </div>
+                    <div id="main-schedule-grid" class="schedule-grid"></div>
+                </div>
+
+                <!-- НАЧИТКА -->
+                <div id="view-lectures" class="tab-content">
+                    <div class="mb-8 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+                        <div>
+                            <h2 class="text-3xl font-extrabold tracking-tight mb-1">Начитка</h2>
+                            <p class="text-sm text-slate-500 font-medium">Тимчасовий розклад лекцій</p>
+                        </div>
+                        <div id="week-selector-gen" class="flex gap-2 p-1 bg-slate-100 dark:bg-zinc-800 rounded-xl overflow-x-auto w-full md:w-auto no-scrollbar shadow-inner"></div>
+                    </div>
+                    <div id="general-schedule-grid" class="schedule-grid"></div>
+                </div>
+
+                <!-- ГРУПА -->
+                <div id="view-register" class="tab-content">
+                    <div class="mb-8">
+                        <h2 class="text-3xl font-extrabold tracking-tight mb-1">Реєстр групи</h2>
+                        <p class="text-sm text-slate-500 font-medium">Список та вибіркові дисципліни</p>
+                    </div>
+                    
+                    <div class="bg-card-light dark:bg-card-dark rounded-[2rem] shadow-ios dark:shadow-ios-dark border border-slate-100 dark:border-zinc-800 overflow-hidden">
+                        <div class="p-6 border-b border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/50 flex flex-col md:flex-row gap-4">
+                            <div class="relative flex-1">
+                                <i class="ph ph-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+                                <input type="text" id="global-search" oninput="handleSearch()" placeholder="Пошук студента..." class="w-full pl-12 pr-4 py-3 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500 transition shadow-sm">
+                            </div>
+                            <select id="lang-filter" onchange="handleSearch()" class="py-3 px-4 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-700 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm cursor-pointer min-w-[200px] appearance-none">
+                                <option value="all">Усі підгрупи</option>
+                                <option value="німецька">Німецька</option>
+                                <option value="польська">Польська</option>
+                                <option value="французька">Французька</option>
+                                <option value="китайська">Китайська</option>
+                            </select>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left mobile-stack-table">
+                                <tbody id="reg-table-body" class="divide-y divide-slate-100 dark:divide-zinc-800/50"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ІСТОРІЯ ДЗ -->
+                <div id="view-homework" class="tab-content">
+                    <div class="mb-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                        <div>
+                            <h2 class="text-3xl font-extrabold tracking-tight mb-1">Історія Д/з</h2>
+                            <p class="text-sm text-slate-500 font-medium">Стрічка доданих завдань</p>
+                        </div>
+                    </div>
+                    <div id="homework-history-list" class="space-y-4"></div>
+                </div>
+
+                <!-- МАТЕРІАЛИ -->
+                <div id="view-materials" class="tab-content">
+                    <div class="mb-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                        <div>
+                            <h2 class="text-3xl font-extrabold tracking-tight mb-1">Матеріали</h2>
+                            <p class="text-sm text-slate-500 font-medium">Корисні посилання та диски</p>
+                        </div>
+                        <button onclick="openMaterialModal()" class="w-full sm:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-float transition flex items-center justify-center gap-2">
+                            <i class="ph ph-plus-circle text-lg"></i> Додати лінк
+                        </button>
+                    </div>
+                    <div class="flex gap-2 mb-8 overflow-x-auto custom-scroll pb-2" id="material-filters"></div>
+                    <div id="materials-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5"></div>
+                </div>
+
+            </div> <!-- End Views Container -->
+        </main>
+    </div>
+
+    <!-- Мобільний Bottom Navigation (IOS Style) -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 glass border-t border-slate-200/50 dark:border-zinc-800/50 z-50 safe-bottom">
+        <div class="flex justify-around items-center px-2 py-2">
+            <button onclick="switchView('schedule')" id="nav-mob-schedule" class="nav-btn-mob flex flex-col items-center p-2 rounded-xl transition-colors text-slate-400 w-16">
+                <i class="ph ph-user text-2xl mb-1"></i>
+                <span class="text-[8px] font-extrabold uppercase tracking-tight">Мій</span>
+            </button>
+            <button onclick="switchView('main')" id="nav-mob-main" class="nav-btn-mob flex flex-col items-center p-2 rounded-xl transition-colors text-slate-400 w-16">
+                <i class="ph ph-calendar-blank text-2xl mb-1"></i>
+                <span class="text-[8px] font-extrabold uppercase tracking-tight">Осн.</span>
+            </button>
+            <button onclick="switchView('lectures')" id="nav-mob-lectures" class="nav-btn-mob flex flex-col items-center p-2 rounded-xl transition-colors text-slate-400 w-16">
+                <i class="ph ph-books text-2xl mb-1"></i>
+                <span class="text-[8px] font-extrabold uppercase tracking-tight">Нач.</span>
+            </button>
+            <button onclick="switchView('homework')" id="nav-mob-homework" class="nav-btn-mob flex flex-col items-center p-2 rounded-xl transition-colors text-slate-400 w-16">
+                <i class="ph ph-pencil-simple-line text-2xl mb-1"></i>
+                <span class="text-[8px] font-extrabold uppercase tracking-tight">Д/з</span>
+            </button>
+            <button onclick="switchView('materials')" id="nav-mob-materials" class="nav-btn-mob flex flex-col items-center p-2 rounded-xl transition-colors text-slate-400 w-16">
+                <i class="ph ph-folder text-2xl mb-1"></i>
+                <span class="text-[8px] font-extrabold uppercase tracking-tight">Мат.</span>
+            </button>
+            <button onclick="switchView('register')" id="nav-mob-register" class="nav-btn-mob flex flex-col items-center p-2 rounded-xl transition-colors text-slate-400 w-16">
+                <i class="ph ph-users text-2xl mb-1"></i>
+                <span class="text-[8px] font-extrabold uppercase tracking-tight">Група</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- МОДАЛКИ (Залишаються, але з оновленим CSS) -->
+    <!-- Модалка ДЗ -->
+    <div id="hw-modal" class="fixed inset-0 z-[200] bg-slate-900/40 dark:bg-black/60 backdrop-blur-md flex items-center justify-center p-4 mobile-bottom-sheet hidden">
+        <div class="w-full max-w-md bg-card-light dark:bg-card-dark rounded-[2rem] p-6 sm:p-8 shadow-2xl border border-slate-100 dark:border-zinc-800 relative">
+            <button onclick="closeHwModal()" class="absolute top-5 right-5 w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition">
+                <i class="ph ph-x font-bold"></i>
+            </button>
+            <div class="flex items-center gap-3 mb-6">
+                <div class="w-10 h-10 bg-indigo-50 dark:bg-indigo-500/10 rounded-xl flex items-center justify-center text-indigo-500">
+                    <i class="ph ph-pencil-simple text-xl"></i>
+                </div>
+                <h2 class="text-xl font-extrabold tracking-tight">Додати ДЗ</h2>
+            </div>
+            <p id="hw-modal-title" class="text-indigo-600 dark:text-indigo-400 font-bold text-xs mb-4 px-3 py-2 bg-indigo-50 dark:bg-indigo-500/10 rounded-lg inline-block"></p>
+            <textarea id="hw-textarea" placeholder="Опишіть завдання..." class="w-full p-4 bg-slate-50 dark:bg-zinc-950 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-500 transition font-medium text-sm border border-slate-200 dark:border-zinc-700 h-32 resize-none mb-4 custom-scroll"></textarea>
+            <div class="mb-6">
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2 ml-1">Дедлайн <span class="text-slate-400 lowercase">(необов'язково)</span></label>
+                <input type="text" id="hw-deadline" placeholder="Напр. 25.02 або Наступна пара" class="w-full p-3.5 bg-slate-50 dark:bg-zinc-950 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 transition font-bold text-sm border border-slate-200 dark:border-zinc-700">
+            </div>
+            <div class="flex gap-3">
+                <button onclick="closeHwModal()" class="flex-1 py-3.5 rounded-xl font-bold text-sm bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition">Скасувати</button>
+                <button onclick="saveHw()" class="flex-1 py-3.5 rounded-xl font-bold text-sm bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-float">Зберегти</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модалка Матеріалів -->
+    <div id="material-modal" class="fixed inset-0 z-[200] bg-slate-900/40 dark:bg-black/60 backdrop-blur-md flex items-center justify-center p-4 mobile-bottom-sheet hidden">
+        <div class="w-full max-w-md bg-card-light dark:bg-card-dark rounded-[2rem] p-6 sm:p-8 shadow-2xl border border-slate-100 dark:border-zinc-800 relative">
+            <button onclick="closeMaterialModal()" class="absolute top-5 right-5 w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-500 hover:text-slate-800 dark:hover:text-white transition">
+                <i class="ph ph-x font-bold"></i>
+            </button>
+            <div class="flex items-center gap-3 mb-6">
+                <div class="w-10 h-10 bg-indigo-50 dark:bg-indigo-500/10 rounded-xl flex items-center justify-center text-indigo-500">
+                    <i class="ph ph-link text-xl"></i>
+                </div>
+                <h2 class="text-xl font-extrabold tracking-tight">Додати матеріал</h2>
+            </div>
+            <div class="space-y-4 mb-8">
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2 ml-1">Назва</label>
+                    <input type="text" id="mat-title" placeholder="Коротко і зрозуміло..." class="w-full p-3.5 bg-slate-50 dark:bg-zinc-950 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 transition font-bold text-sm border border-slate-200 dark:border-zinc-700">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2 ml-1">Посилання (URL)</label>
+                    <input type="url" id="mat-url" placeholder="https://..." class="w-full p-3.5 bg-slate-50 dark:bg-zinc-950 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 transition font-medium text-sm border border-slate-200 dark:border-zinc-700">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2 ml-1">Дисципліна</label>
+                    <select id="mat-subj" class="w-full p-3.5 bg-slate-50 dark:bg-zinc-950 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 transition font-bold text-sm border border-slate-200 dark:border-zinc-700 cursor-pointer appearance-none">
+                        <option value="Загальне">Загальне (Орг. питання)</option>
+                        <option value="Маркетинг">Маркетинг</option>
+                        <option value="Політологія">Політологія</option>
+                        <option value="Екаунтинг">Екаунтинг</option>
+                        <option value="Публічне адміністрування">Публічне адміністрування</option>
+                        <option value="Соціологія">Соціологія</option>
+                        <option value="Соціальне підприємництво">Соціальне підприємництво</option>
+                        <option value="Підприємництво">Підприємництво</option>
+                        <option value="БЗВП">БЗВП</option>
+                        <option value="Іноземна мова">Іноземна мова</option>
+                        <option value="Друга іноземна">Друга іноземна мова</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="closeMaterialModal()" class="flex-1 py-3.5 rounded-xl font-bold text-sm bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition">Скасувати</button>
+                <button onclick="saveMaterial()" class="flex-1 py-3.5 rounded-xl font-bold text-sm bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-float">Зберегти</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- ДАНІ ---
+        let globalHomeworks = JSON.parse(localStorage.getItem('portal-homeworks')) || [];
+        let currentHwContext = null;
+        let globalMaterials = JSON.parse(localStorage.getItem('portal-materials')) || [];
+        let currentMaterialFilter = 'Всі';
+
+        const zoomLinks = {
+            "маркетинг": "https://us04web.zoom.us/j/73655681421?pwd=4uXIxO7llz8HQW8adqLXkQeV4XpB0G.1",
+            "політологія": "https://us02web.zoom.us/j/4967822437?pwd=HwC2X8Tg4EQxyfs0sRaDpgkdcsLAId.1",
+            "екаунтинг": "https://us02web.zoom.us/j/86814364953?pwd=YjJTSTd0czAzbkNGdmNXRlRqalZOQT09",
+            "публічне адміністрування": "https://us02web.zoom.us/j/83636582974?pwd=RbIos5kRtplFa04mJ3U5BnZUaaoueF.1",
+            "соціологія": "https://us04web.zoom.us/j/75469263830?pwd=VlsIwYIMbBLQWpYCDtbq15tzyLhkTu.1",
+            "соціальне підприємництво": "https://us02web.zoom.us/j/3211931658?pwd=eWhoQ2M4UVZKcnREOTFHSTNlTm5QQT09",
+            "підприємництво": "https://us02web.zoom.us/j/8716473386?pwd=GtAPx2bTw0h0v4ysz2sD7vdhauZ7jj.1"
+        };
+
+        const discColors = {
+            "німецька": "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400",
+            "польська": "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/10 dark:text-amber-400",
+            "французька": "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/10 dark:text-blue-400",
+            "китайська": "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/10 dark:text-rose-400",
+            "політологія": "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-400",
+            "публічне адміністрування": "bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-500/10 dark:text-violet-400",
+            "соціальне підприємництво": "bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-500/10 dark:text-cyan-400",
+            "соціологія": "bg-pink-50 text-pink-700 border-pink-200 dark:bg-pink-500/10 dark:text-pink-400",
+            "бзвп": "bg-slate-100 text-slate-600 border-slate-200 dark:bg-zinc-800 dark:text-zinc-400"
+        };
+
+        const students = [
+            { id: 1, name: "Бельтюкова Анастасія Дмитрівна", electives: ["німецька", "політологія", "публічне адміністрування"] },
+            { id: 2, name: "Великоконь Дар'я Андріївна", electives: ["французька", "публічне адміністрування", "соціальне підприємництво"], isStarosta: true },
+            { id: 3, name: "Галабудська Софія Костянтинівна", electives: ["польська", "політологія", "соціальне підприємництво"] },
+            { id: 4, name: "Гіткіс Ілля Михайлович", electives: ["публічне адміністрування", "соціальне підприємництво", "бзвп"] },
+            { id: 5, name: "Гордієнко Катерина Володимирівна", electives: ["французька", "публічне адміністрування", "соціологія"] },
+            { id: 6, name: "Гуменюк Анна Володимирівна", electives: ["німецька", "публічне адміністрування", "соціальне підприємництво"] },
+            { id: 7, name: "Жидченко Анастасія Костянтинівна", electives: ["німецька", "публічне адміністрування", "соціальне підприємництво"] },
+            { id: 8, name: "Кельвич Катерина Костянтинівна", electives: ["політологія", "публічне адміністрування", "соціальне підприємництво"] },
+            { id: 9, name: "Кисленко Наталія Іванівна", electives: ["французька", "публічне адміністрування", "соціальне підприємництво"] },
+            { id: 10, name: "Клічук Михайло Васильович", electives: ["німецька", "публічне адміністрування", "бзвп"] },
+            { id: 11, name: "Колодій Юлія Василівна", electives: ["німецька", "публічне адміністрування", "соціальне підприємництво"] },
+            { id: 12, name: "Кохан Олексій Віталійович", electives: ["соціальне підприємництво", "бзвп", "німецька"] },
+            { id: 13, name: "Май Денис Вікторович", electives: ["німецька", "соціальне підприємництво", "бзвп"] },
+            { id: 14, name: "Мартин Максим Андрійович", electives: ["французька", "соціальне підприємництво", "бзвп"] },
+            { id: 15, name: "Масяєв Ярослав Олександрович", electives: ["німецька", "політологія", "бзвп"] },
+            { id: 16, name: "Могилянська Софія Олегівна", electives: ["публічне адміністрування", "соціальне підприємництво", "китайська"] },
+            { id: 17, name: "Мурін Андрій Олексійович", electives: ["французька", "соціальне підприємництво", "бзвп"] },
+            { id: 18, name: "Петричка Валерія Сергіївна", electives: ["французька", "публічне адміністрування", "соціальне підприємництво"] },
+            { id: 19, name: "Пилипенко Даніїл Олександрович", electives: ["німецька", "соціальне підприємництво", "бзвп"] },
+            { id: 20, name: "Поправка Анастасія Юріївна", electives: ["польська", "політологія", "соціальне підприємництво"] },
+            { id: 21, name: "Рижук Анна Сергіївна", electives: ["французька", "політологія", "публічне адміністрування"] },
+            { id: 22, name: "Солярик Владислав Ярославович", electives: ["німецька", "політологія", "бзвп"] },
+            { id: 23, name: "Степаненко Максим Юрійович", electives: ["польська", "соціальне підприємництво", "бзвп"] },
+            { id: 24, name: "Тимощук Владислав Володимирович", electives: ["французька", "соціальне підприємництво", "соціологія"] },
+            { id: 25, name: "Троцька Діана Русланівна", electives: ["німецька", "публічне адміністрування", "соціологія"] },
+            { id: 26, name: "Устименко Даяна Віталіївна", electives: ["політологія", "публічне адміністрування", "соціальне підприємництво"] },
+            { id: 27, name: "Черняк Діана Іванівна", electives: ["французька", "політологія", "публічне адміністрування"] },
+            { id: 28, name: "Чуприна Аріна Олексіївна", electives: ["французька", "публічне адміністрування", "соціальне підприємництво"] },
+            { id: 29, name: "Шелепа Михайло Владиславович", electives: ["польська", "соціальне підприємництво", "бзвп"] }
+        ];
+
+        const timeSlots = [
+            { start: "08:30", end: "09:45" }, { start: "10:00", end: "11:15" },
+            { start: "11:30", end: "12:45" }, { start: "13:00", end: "14:15" },
+            { start: "14:30", end: "15:45" }, { start: "16:00", end: "17:15" },
+            { start: "17:30", end: "18:45" }
+        ];
+
+        const mainScheduleData = {
+            upper: [
+                { day: "Понеділок", pairs: [{ num: 2, time: "10:00-11:15", subj: "Друга іноземна мова", type: "lang", map: "language_pair" }, { num: 3, time: "11:30-12:45", subj: "Друга іноземна мова", type: "lang", map: "language_pair" }, { num: 4, time: "13:00-14:15", subj: "Іноземна мова п", type: "lang", map: "english" }, { num: 5, time: "14:30-15:45", subj: "Іноземна мова п", type: "lang", map: "english" }]},
+                { day: "Вівторок", pairs: [{ num: 3, time: "11:30-12:45", subj: "Іноземна мова п", type: "lang", map: "english" }, { num: 4, time: "13:00-14:15", subj: "Соціальне підприємництво В п", type: "elective", map: "соціальне підприємництво" }]},
+                { day: "Середа", pairs: [{ num: 2, time: "10:00-11:15", subj: "Підприємництво п", type: "general" }, { num: 3, time: "11:30-12:45", subj: "Підприємництво п", type: "general" }, { num: 4, time: "13:00-14:15", subj: "Екаунтинг-2 п", type: "general" }, { num: 5, time: "14:30-15:45", subj: "Маркетинг п", type: "general" }]},
+                { day: "Четвер", pairs: [{ num: 1, time: "08:30-09:45", subj: "Політологія В п", type: "elective", map: "політологія" }, { num: 2, time: "10:00-11:15", subj: "Політологія В п", type: "elective", map: "політологія" }, { num: 3, time: "11:30-12:45", subj: "Фізичне виховання п", type: "general" }, { num: 4, time: "13:00-14:15", subj: "Публічне адміністрування В п", type: "elective", map: "публічне адміністрування" }, { num: 6, time: "16:00-17:15", subj: "Теоретична підготовка БЗВП В п", type: "elective", map: "бзвп" }, { num: 7, time: "17:30-18:45", subj: "Теоретична підготовка БЗВП В п", type: "elective", map: "бзвп" }]},
+                { day: "П'ятниця", pairs: [{ num: 3, time: "11:30-12:45", subj: "Соціологія В п", type: "elective", map: "соціологія" }, { num: 4, time: "13:00-14:15", subj: "Соціологія В п", type: "elective", map: "соціологія" }]}
+            ],
+            lower: [
+                { day: "Понеділок", pairs: [{ num: 2, time: "10:00-11:15", subj: "Друга іноземна мова", type: "lang", map: "language_pair" }, { num: 3, time: "11:30-12:45", subj: "Друга іноземна мова", type: "lang", map: "language_pair" }, { num: 4, time: "13:00-14:15", subj: "Іноземна мова п", type: "lang", map: "english" }, { num: 5, time: "14:30-15:45", subj: "Іноземна мова п", type: "lang", map: "english" }]},
+                { day: "Вівторок", pairs: [{ num: 2, time: "10:00-11:15", subj: "Іноземна мова п", type: "lang", map: "english" }, { num: 3, time: "11:30-12:45", subj: "Іноземна мова п", type: "lang", map: "english" }, { num: 4, time: "13:00-14:15", subj: "Політологія В п", type: "elective", map: "політологія" }]},
+                { day: "Середа", pairs: [{ num: 1, time: "08:30-09:45", subj: "Соціальне підприємництво В п", type: "elective", map: "соціальне підприємництво" }, { num: 2, time: "10:00-11:15", subj: "Соціальне підприємництво В п", type: "elective", map: "соціальне підприємництво" }, { num: 3, time: "11:30-12:45", subj: "Екаунтинг-2 п", type: "general" }, { num: 4, time: "13:00-14:15", subj: "Екаунтинг-2 п", type: "general" }]},
+                { day: "Четвер", pairs: [{ num: 1, time: "08:30-09:45", subj: "Публічне адміністрування В п", type: "elective", map: "публічне адміністрування" }, { num: 2, time: "10:00-11:15", subj: "Публічне адміністрування В п", type: "elective", map: "публічне адміністрування" }, { num: 3, time: "11:30-12:45", subj: "Фізичне виховання п", type: "general" }, { num: 4, time: "13:00-14:15", subj: "Соціологія В п", type: "elective", map: "соціологія" }, { num: 6, time: "16:00-17:15", subj: "Теоретична підготовка БЗВП В п", type: "elective", map: "бзвп" }, { num: 7, time: "17:30-18:45", subj: "Теоретична підготовка БЗВП В п", type: "elective", map: "бзвп" }]},
+                { day: "П'ятниця", pairs: [{ num: 1, time: "08:30-09:45", subj: "Підприємництво п", type: "general" }, { num: 2, time: "10:00-11:15", subj: "Підприємництво п", type: "general" }, { num: 3, time: "11:30-12:45", subj: "Маркетинг п", type: "general" }, { num: 4, time: "13:00-14:15", subj: "Маркетинг п", type: "general" }]}
+            ]
+        };
+
+        const scheduleData = {
+            24: [
+                { day: "Понеділок", date: "09.02", pairs: [{ num: 2, time: "10:00-11:15", subj: "Маркетинг Л", type: "general", zoomKey: "маркетинг" }, { num: 3, time: "11:30-12:45", subj: "Маркетинг Л", type: "general", zoomKey: "маркетинг" }]},
+                { day: "Вівторок", date: "10.02", pairs: [{ num: 1, time: "08:30-09:45", subj: "Підприємництво Л", type: "general", zoomKey: "підприємництво" }, { num: 2, time: "10:00-11:15", subj: "Підприємництво Л", type: "general", zoomKey: "підприємництво" }, { num: 3, time: "11:30-12:45", subj: "Політологія В Л", type: "elective", map: "політологія", zoomKey: "політологія" }, { num: 4, time: "13:00-14:15", subj: "Політологія В Л", type: "elective", map: "політологія", zoomKey: "політологія" }]},
+                { day: "Середа", date: "11.02", pairs: [{ num: 2, time: "10:00-11:15", subj: "Екаунтинг-2 Л", type: "general", zoomKey: "екаунтинг" }, { num: 3, time: "11:30-12:45", subj: "Екаунтинг-2 Л", type: "general", zoomKey: "екаунтинг" }, { num: 4, time: "13:00-14:15", subj: "Публічне адміністрування В Л", type: "elective", map: "публічне адміністрування", zoomKey: "публічне адміністрування" }, { num: 5, time: "14:30-15:45", subj: "Публічне адміністрування В Л", type: "elective", map: "публічне адміністрування", zoomKey: "публічне адміністрування" }]},
+                { day: "Четвер", date: "12.02", pairs: [{ num: 2, time: "10:00-11:15", subj: "Соціальне підприємництво В Л", type: "elective", map: "соціальне підприємництво", zoomKey: "соціальне підприємництво" }, { num: 3, time: "11:30-12:45", subj: "Соціальне підприємництво В Л", type: "elective", map: "соціальне підприємництво", zoomKey: "соціальне підприємництво" }, { num: 4, time: "13:00-14:15", subj: "Публічне адміністрування В Л", type: "elective", map: "публічне адміністрування", zoomKey: "публічне адміністрування" }, { num: 5, time: "14:30-15:45", subj: "Публічне адміністрування В Л", type: "elective", map: "публічне адміністрування", zoomKey: "публічне адміністрування" }]},
+                { day: "П'ятниця", date: "13.02", pairs: [{ num: 3, time: "11:30-12:45", subj: "Соціологія В Л", type: "elective", map: "соціологія", zoomKey: "соціологія" }, { num: 4, time: "13:00-14:15", subj: "Соціологія В Л", type: "elective", map: "соціологія", zoomKey: "соціологія" }]},
+                { day: "Субота", date: "14.02", pairs: [{ num: 2, time: "10:00-11:15", subj: "Теоретична підготовка БЗВП В Л", type: "elective", map: "бзвп" }, { num: 3, time: "11:30-12:45", subj: "Теоретична підготовка БЗВП В Л", type: "elective", map: "бзвп" }]}
+            ],
+            25: [
+                { day: "Понеділок", date: "16.02", pairs: [{ num: 1, time: "08:30-09:45", subj: "Підприємництво Л", type: "general", zoomKey: "підприємництво" }, { num: 2, time: "10:00-11:15", subj: "Підприємництво Л", type: "general", zoomKey: "підприємництво" }, { num: 3, time: "11:30-12:45", subj: "Підприємництво Л", type: "general", zoomKey: "підприємництво" }]},
+                { day: "Вівторок", date: "17.02", pairs: [{ num: 2, time: "10:00-11:15", subj: "Маркетинг Л", type: "general", zoomKey: "маркетинг" }, { num: 3, time: "11:30-12:45", subj: "Маркетинг Л", type: "general", zoomKey: "маркетинг" }]},
+                { day: "Середа", date: "18.02", pairs: [{ num: 2, time: "10:00-11:15", subj: "Екаунтинг-2 Л", type: "general", zoomKey: "екаунтинг" }, { num: 3, time: "11:30-12:45", subj: "Екаунтинг-2 Л", type: "general", zoomKey: "екаунтинг" }]},
+                { day: "Четвер", date: "19.02", pairs: [{ num: 1, time: "08:30-09:45", subj: "Політологія В Л", type: "elective", map: "політологія", zoomKey: "політологія" }, { num: 2, time: "10:00-11:15", subj: "Політологія В Л", type: "elective", map: "політологія", zoomKey: "політологія" }]},
+                { day: "П'ятниця", date: "20.02", pairs: [{ num: 2, time: "10:00-11:15", subj: "Соціальне підприємництво В Л", type: "elective", map: "соціальне підприємництво", zoomKey: "соціальне підприємництво" }, { num: 3, time: "11:30-12:45", subj: "Соціальне підприємництво В Л", type: "elective", map: "соціальне підприємництво", zoomKey: "соціальне підприємництво" }, { num: 4, time: "13:00-14:15", subj: "Соціологія В Л", type: "elective", map: "соціологія", zoomKey: "соціологія" }, { num: 5, time: "14:30-15:45", subj: "Соціологія В Л", type: "elective", map: "соціологія", zoomKey: "соціологія" }]},
+                { day: "Субота", date: "21.02", pairs: [{ num: 2, time: "10:00-11:15", subj: "Теоретична підготовка БЗВП В Л", type: "elective", map: "бзвп" }, { num: 3, time: "11:30-12:45", subj: "Теоретична підготовка БЗВП В Л", type: "elective", map: "бзвп" }, { num: 4, time: "13:00-14:15", subj: "Теоретична підготовка БЗВП В Л", type: "elective", map: "бзвп" }]}
+            ],
+            26: [
+                { day: "Понеділок", date: "23.02", pairs: [{ num: 2, time: "10:00-11:15", subj: "Друга іноземна мова", type: "lang", map: "language_pair" }, { num: 3, time: "11:30-12:45", subj: "Друга іноземна мова", type: "lang", map: "language_pair" }, { num: 4, time: "13:00-14:15", subj: "Іноземна мова п", type: "lang", map: "english" }, { num: 5, time: "14:30-15:45", subj: "Екаунтинг-2 Л", type: "general", zoomKey: "екаунтинг" }, { num: 6, time: "16:00-17:15", subj: "Екаунтинг-2 Л", type: "general", zoomKey: "екаунтинг" }]},
+                { day: "Вівторок", date: "24.02", pairs: [{ num: 2, time: "10:00-11:15", subj: "Іноземна мова п", type: "lang", map: "english" }, { num: 3, time: "11:30-12:45", subj: "Іноземна мова п", type: "lang", map: "english" }]},
+                { day: "Середа", date: "25.02", pairs: [{ num: 1, time: "08:30-09:45", subj: "Політологія В Л", type: "elective", map: "політологія", zoomKey: "політологія" }, { num: 2, time: "10:00-11:15", subj: "Політологія В Л", type: "elective", map: "політологія", zoomKey: "політологія" }, { num: 3, time: "11:30-12:45", subj: "Соціальне підприємництво В Л", type: "elective", map: "соціальне підприємництво", zoomKey: "соціальне підприємництво" }, { num: 4, time: "13:00-14:15", subj: "Соціальне підприємництво В Л", type: "elective", map: "соціальне підприємництво", zoomKey: "соціальне підприємництво" }]},
+                { day: "Четвер", date: "26.02", pairs: [{ num: 1, time: "08:30-09:45", subj: "Соціологія В Л", type: "elective", map: "соціологія", zoomKey: "соціологія" }, { num: 2, time: "10:00-11:15", subj: "Соціологія В Л", type: "elective", map: "соціологія", zoomKey: "соціологія" }, { num: 3, time: "11:30-12:45", subj: "Маркетинг Л", type: "general", zoomKey: "маркетинг" }, { num: 4, time: "13:00-14:15", subj: "Маркетинг Л", type: "general", zoomKey: "маркетинг" }]},
+                { day: "П'ятниця", date: "27.02", pairs: [{ num: 1, time: "08:30-09:45", subj: "Підприємництво Л", type: "general", zoomKey: "підприємництво" }, { num: 2, time: "10:00-11:15", subj: "Підприємництво Л", type: "general", zoomKey: "підприємництво" }, { num: 3, time: "11:30-12:45", subj: "Підприємництво Л", type: "general", zoomKey: "підприємництво" }, { num: 4, time: "13:00-14:15", subj: "Публічне адміністрування В Л", type: "elective", map: "публічне адміністрування", zoomKey: "публічне адміністрування" }, { num: 5, time: "14:30-15:45", subj: "Публічне адміністрування В Л", type: "elective", map: "публічне адміністрування", zoomKey: "публічне адміністрування" }]}
+            ],
+            27: [
+                { day: "Понеділок", date: "02.03", pairs: [{ num: 2, time: "10:00-11:15", subj: "Друга іноземна мова", type: "lang", map: "language_pair" }, { num: 3, time: "11:30-12:45", subj: "Друга іноземна мова", type: "lang", map: "language_pair" }, { num: 4, time: "13:00-14:15", subj: "Іноземна мова п", type: "lang", map: "english" }, { num: 5, time: "14:30-15:45", subj: "Іноземна мова п", type: "lang", map: "english" }]},
+                { day: "Вівторок", date: "03.03", pairs: [{ num: 3, time: "11:30-12:45", subj: "Іноземна мова п", type: "lang", map: "english" }, { num: 4, time: "13:00-14:15", subj: "Екаунтинг-2 Л", type: "general", zoomKey: "екаунтинг" }, { num: 5, time: "14:30-15:45", subj: "Екаунтинг-2 Л", type: "general", zoomKey: "екаунтинг" }]},
+                { day: "Середа", date: "04.03", pairs: [{ num: 1, time: "08:30-09:45", subj: "Підприємництво Л", type: "general", zoomKey: "підприємництво" }, { num: 2, time: "10:00-11:15", subj: "Підприємництво Л", type: "general", zoomKey: "підприємництво" }, { num: 3, time: "11:30-12:45", subj: "Соціальне підприємництво В Л", type: "elective", map: "соціальне підприємництво", zoomKey: "соціальне підприємництво" }, { num: 4, time: "13:00-14:15", subj: "Соціальне підприємництво В Л", type: "elective", map: "соціальне підприємництво", zoomKey: "соціальне підприємництво" }]},
+                { day: "Четвер", date: "05.03", pairs: [{ num: 1, time: "08:30-09:45", subj: "Соціологія В Л", type: "elective", map: "соціологія", zoomKey: "соціологія" }, { num: 2, time: "10:00-11:15", subj: "Соціологія В Л", type: "elective", map: "соціологія", zoomKey: "соціологія" }, { num: 3, time: "11:30-12:45", subj: "Підприємництво Л", type: "general", zoomKey: "підприємництво" }, { num: 4, time: "13:00-14:15", subj: "Підприємництво Л", type: "general", zoomKey: "підприємництво" }]},
+                { day: "П'ятниця", date: "06.03", pairs: [{ num: 1, time: "08:30-09:45", subj: "Маркетинг Л", type: "general", zoomKey: "маркетинг" }, { num: 2, time: "10:00-11:15", subj: "Маркетинг Л", type: "general", zoomKey: "маркетинг" }, { num: 3, time: "11:30-12:45", subj: "Політологія В Л", type: "elective", map: "політологія", zoomKey: "політологія" }, { num: 4, time: "13:00-14:15", subj: "Політологія В Л", type: "elective", map: "політологія", zoomKey: "політологія" }, { num: 5, time: "14:30-15:45", subj: "Публічне адміністрування В Л", type: "elective", map: "публічне адміністрування", zoomKey: "публічне адміністрування" }, { num: 6, time: "16:00-17:15", subj: "Публічне адміністрування В Л", type: "elective", map: "публічне адміністрування", zoomKey: "публічне адміністрування" }]}
+            ]
+        };
+
+        let state = {
+            view: 'schedule',
+            personalMode: 'lectures',
+            selectedStudent: null,
+            week: 25,
+            genWeek: 25,
+            mainViewWeek: 'upper',
+            persMainWeek: 'upper',
+            isDark: false
+        };
+
+        // --- ІНІЦІАЛІЗАЦІЯ ---
+        window.onload = () => {
+            state.week = detectCurrentWeek();
+            state.genWeek = state.week;
+            
+            const savedDark = localStorage.getItem('darkMode') === 'true';
+            if (savedDark) { 
+                state.isDark = true; 
+                document.documentElement.classList.add('dark'); 
+                document.getElementById('pc-dark-icon').classList.replace('ph-moon', 'ph-sun');
+                document.getElementById('mob-dark-icon').classList.replace('ph-moon', 'ph-sun');
+            }
+            
+            const savedId = localStorage.getItem('selectedStudentId');
+            if (savedId) {
+                state.selectedStudent = students.find(s => s.id == savedId);
+                initApp();
+            } else { 
+                showAuthScreen(); 
+            }
+        };
+
+        function initApp() {
+            document.getElementById('auth-screen').classList.add('hidden');
+            
+            // Налаштування UI профілю
+            const nameEl = document.getElementById('pc-user-name');
+            const avatarPc = document.getElementById('pc-user-avatar');
+            const avatarMob = document.getElementById('mob-user-avatar');
+            
+            nameEl.textContent = state.selectedStudent.name;
+            avatarPc.textContent = state.selectedStudent.name.charAt(0);
+            avatarMob.textContent = state.selectedStudent.name.charAt(0);
+            
+            if (state.selectedStudent.isStarosta) {
+                document.getElementById('pc-user-role').innerHTML = `<span class="text-amber-500 font-bold">Староста</span>`;
+            }
+
+            renderRegister();
+            switchView('schedule');
+            updateLiveStatus();
+            setInterval(updateLiveStatus, 1000);
+        }
+
+        function showAuthScreen() {
+            document.getElementById('auth-screen').classList.remove('hidden');
+            filterAuthList();
+        }
+
+        function filterAuthList() {
+            const q = document.getElementById('auth-search').value.toLowerCase();
+            const list = document.getElementById('auth-list');
+            list.innerHTML = '';
+            const filtered = students.filter(s => s.name.toLowerCase().includes(q));
+            
+            if (filtered.length > 0) {
+                list.classList.remove('hidden');
+                filtered.forEach(s => {
+                    const d = document.createElement('div');
+                    d.className = "px-6 py-4 hover:bg-slate-50 dark:hover:bg-zinc-800/50 cursor-pointer font-bold text-sm transition-colors flex items-center justify-between";
+                    const starostaBadge = s.isStarosta ? `<span class="px-2 py-0.5 bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 text-[9px] font-extrabold uppercase rounded-lg border border-amber-200 dark:border-amber-800">Староста</span>` : '';
+                    d.innerHTML = `<span class="text-slate-800 dark:text-zinc-200">${s.name}</span>${starostaBadge}`;
+                    d.onclick = () => { localStorage.setItem('selectedStudentId', s.id); state.selectedStudent = s; initApp(); };
+                    list.appendChild(d);
+                });
+            } else { list.classList.add('hidden'); }
+        }
+
+        function logout() { localStorage.removeItem('selectedStudentId'); location.reload(); }
+
+        function toggleDarkMode() {
+            state.isDark = !state.isDark;
+            document.documentElement.classList.toggle('dark', state.isDark);
+            
+            const pcIcon = document.getElementById('pc-dark-icon');
+            const mobIcon = document.getElementById('mob-dark-icon');
+            
+            if(state.isDark) {
+                pcIcon.classList.replace('ph-moon', 'ph-sun');
+                mobIcon.classList.replace('ph-moon', 'ph-sun');
+            } else {
+                pcIcon.classList.replace('ph-sun', 'ph-moon');
+                mobIcon.classList.replace('ph-sun', 'ph-moon');
+            }
+            localStorage.setItem('darkMode', state.isDark);
+        }
+
+        // --- НАВІГАЦІЯ ---
+        function switchView(view) {
+            state.view = view;
+            
+            // Ховаємо всі таби
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            // Показуємо потрібний
+            document.getElementById(`view-${view}`).classList.add('active');
+            
+            // Скрол до верху при перемиканні
+            document.getElementById('main-scroll-area').scrollTop = 0;
+
+            // Оновлюємо стилі кнопок ПК
+            document.querySelectorAll('.nav-btn-pc').forEach(btn => {
+                if(btn.id === `nav-pc-${view}`) {
+                    btn.classList.add('bg-indigo-50', 'dark:bg-indigo-500/10', 'text-indigo-600', 'dark:text-indigo-400');
+                    btn.classList.remove('text-slate-600', 'dark:text-slate-400');
+                    btn.querySelector('i').classList.replace('ph', 'ph-fill'); // Зміна іконки на зафарбовану
+                } else {
+                    btn.classList.remove('bg-indigo-50', 'dark:bg-indigo-500/10', 'text-indigo-600', 'dark:text-indigo-400');
+                    btn.classList.add('text-slate-600', 'dark:text-slate-400');
+                    btn.querySelector('i').classList.replace('ph-fill', 'ph');
+                }
+            });
+
+            // Оновлюємо стилі кнопок Мобайл
+            document.querySelectorAll('.nav-btn-mob').forEach(btn => {
+                if(btn.id === `nav-mob-${view}`) {
+                    btn.classList.add('text-indigo-600', 'dark:text-indigo-400');
+                    btn.classList.remove('text-slate-400');
+                    btn.querySelector('i').classList.replace('ph', 'ph-fill');
+                    btn.querySelector('i').classList.add('scale-110');
+                } else {
+                    btn.classList.remove('text-indigo-600', 'dark:text-indigo-400');
+                    btn.classList.add('text-slate-400');
+                    btn.querySelector('i').classList.replace('ph-fill', 'ph');
+                    btn.querySelector('i').classList.remove('scale-110');
+                }
+            });
+
+            if(view === 'schedule') renderPersonalSchedule();
+            if(view === 'main') renderMainTabSchedule();
+            if(view === 'lectures') renderGeneralSchedule();
+            if(view === 'homework') renderHomeworkHistory();
+            if(view === 'materials') renderMaterials();
+        }
+
+        // --- ЛОГІКА РОЗКЛАДУ ---
+        function detectCurrentWeek() {
+            const today = new Date();
+            if (today >= new Date(2026, 1, 9) && today <= new Date(2026, 1, 15)) return 24;
+            if (today >= new Date(2026, 1, 16) && today <= new Date(2026, 1, 22)) return 25;
+            if (today >= new Date(2026, 1, 23) && today <= new Date(2026, 2, 1)) return 26;
+            if (today >= new Date(2026, 2, 2) && today <= new Date(2026, 2, 8)) return 27;
+            return 25;
+        }
+
+        function setPersonalMode(mode) {
+            state.personalMode = mode;
+            renderPersonalSchedule();
+        }
+
+        function setMainViewWeek(w) {
+            state.mainViewWeek = w;
+            renderMainTabSchedule();
+        }
+
+        function setPersMainWeek(w) {
+            state.persMainWeek = w;
+            renderPersonalSchedule();
+        }
+
+        function renderMainTabSchedule() {
+            const grid = document.getElementById('main-schedule-grid'); grid.innerHTML = '';
+            const btnUp = document.getElementById('btn-upper');
+            const btnLo = document.getElementById('btn-lower');
+            
+            btnUp.className = state.mainViewWeek === 'upper' ? "flex-1 md:flex-none px-6 py-2.5 rounded-xl text-xs font-extrabold uppercase bg-card-light dark:bg-card-dark shadow-sm transition" : "flex-1 md:flex-none px-6 py-2.5 rounded-xl text-xs font-bold uppercase text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition";
+            btnLo.className = state.mainViewWeek === 'lower' ? "flex-1 md:flex-none px-6 py-2.5 rounded-xl text-xs font-extrabold uppercase bg-card-light dark:bg-card-dark shadow-sm transition" : "flex-1 md:flex-none px-6 py-2.5 rounded-xl text-xs font-bold uppercase text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition";
+
+            mainScheduleData[state.mainViewWeek].forEach(day => {
+                const card = document.createElement('div');
+                card.className = "bg-card-light dark:bg-card-dark rounded-3xl p-6 md:p-8 border border-slate-100 dark:border-zinc-800/80 shadow-sm flex flex-col hover:shadow-md transition-shadow";
+                card.innerHTML = `<h3 class="font-extrabold text-xl uppercase tracking-tight border-b border-slate-100 dark:border-zinc-800 pb-4 mb-5 flex items-center gap-3"><div class="w-2 h-6 rounded-full bg-indigo-500"></div>${day.day}</h3><div class="space-y-4 flex-grow">${day.pairs.map(p => renderPair(p, true, false, { isMainTab: true, day: day.day, week: state.mainViewWeek })).join('')}</div>`;
+                grid.appendChild(card);
+            });
+        }
+
+        function renderPersonalSchedule() {
+            const grid = document.getElementById('schedule-grid'); grid.innerHTML = '';
+            const weekArea = document.getElementById('personal-week-area');
+            if(!state.selectedStudent) return;
+
+            const bLec = document.getElementById('btn-mode-lec');
+            const bMain = document.getElementById('btn-mode-main');
+            
+            bLec.className = state.personalMode === 'lectures' ? "flex-1 md:flex-none px-6 py-2.5 rounded-xl text-[11px] font-extrabold uppercase bg-card-light dark:bg-card-dark shadow-sm transition" : "flex-1 md:flex-none px-6 py-2.5 rounded-xl text-[11px] font-bold uppercase text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition";
+            bMain.className = state.personalMode === 'main' ? "flex-1 md:flex-none px-6 py-2.5 rounded-xl text-[11px] font-extrabold uppercase bg-card-light dark:bg-card-dark shadow-sm transition" : "flex-1 md:flex-none px-6 py-2.5 rounded-xl text-[11px] font-bold uppercase text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition";
+
+            if (state.personalMode === 'lectures') {
+                weekArea.innerHTML = `<div id="week-selector-pers" class="flex gap-2 p-1.5 bg-slate-100 dark:bg-zinc-800 rounded-xl w-full overflow-x-auto no-scrollbar shadow-inner"></div>`;
+                updateWeekSelectors();
+                (scheduleData[state.week] || []).forEach(day => {
+                    const pairs = filterPairs(day.pairs);
+                    if(pairs.length > 0) appendCard(grid, day.day, day.date, pairs);
+                });
+            } else {
+                weekArea.innerHTML = `<div class="flex gap-1.5 p-1.5 bg-slate-100 dark:bg-zinc-800 rounded-xl font-bold w-full md:w-auto shadow-inner"><button onclick="setPersMainWeek('upper')" class="flex-1 md:flex-none px-6 py-2.5 rounded-xl text-[11px] uppercase transition ${state.persMainWeek === 'upper' ? 'bg-card-light dark:bg-card-dark shadow-sm font-extrabold' : 'text-slate-500'}">Верхній</button><button onclick="setPersMainWeek('lower')" class="flex-1 md:flex-none px-6 py-2.5 rounded-xl text-[11px] uppercase transition ${state.persMainWeek === 'lower' ? 'bg-card-light dark:bg-card-dark shadow-sm font-extrabold' : 'text-slate-500'}">Нижній</button></div>`;
+                (mainScheduleData[state.persMainWeek] || []).forEach(day => {
+                    const pairs = filterPairs(day.pairs);
+                    if(pairs.length > 0) appendCard(grid, day.day, null, pairs);
+                });
+            }
+        }
+
+        function filterPairs(pairs) {
+            const studentElectives = state.selectedStudent.electives.map(e => e.toLowerCase());
+            return pairs.filter(p => {
+                if (p.type === 'general') return true;
+                if (p.map === 'english') return true; 
+                if (p.map === 'language_pair') return studentElectives.some(el => ['німецька','польська','французька','китайська'].includes(el));
+                if (p.type === 'elective') return studentElectives.includes(p.map?.toLowerCase());
+                return false;
+            });
+        }
+
+        function appendCard(grid, day, date, pairs) {
+            const card = document.createElement('div');
+            card.className = "bg-card-light dark:bg-card-dark rounded-3xl p-6 md:p-8 border border-slate-100 dark:border-zinc-800/80 shadow-sm flex flex-col hover:shadow-md transition-shadow";
+            card.innerHTML = `<div class="flex justify-between items-center mb-5 border-b border-slate-100 dark:border-zinc-800 pb-4"><h3 class="font-extrabold text-indigo-500 text-xl uppercase tracking-tight flex items-center gap-3"><div class="w-2 h-6 rounded-full bg-indigo-500/30"></div>${day}</h3>${date ? `<span class="text-[11px] font-mono font-bold text-slate-400 px-3 py-1 bg-slate-50 dark:bg-zinc-800 rounded-lg">${date}</span>` : ''}</div><div class="space-y-4 flex-grow">${pairs.map(p => renderPair(p, true, true)).join('')}</div>`;
+            grid.appendChild(card);
+        }
+
+        function renderPair(p, showZoom = true, isPersonal = false, hwContext = null) {
+            let displaySubj = p.subj;
+            if (isPersonal && p.map === 'language_pair') {
+                const sLang = state.selectedStudent.electives.find(el => ['німецька','польська','французька','китайська'].includes(el.toLowerCase()));
+                if (sLang) displaySubj = `Друга іноземна мова (${sLang.charAt(0).toUpperCase() + sLang.slice(1)})`;
+            }
+            
+            let z = showZoom && p.zoomKey && zoomLinks[p.zoomKey] ? `<a href="${zoomLinks[p.zoomKey]}" target="_blank" class="mt-4 flex items-center justify-center gap-2 w-full py-2.5 bg-[#2D8CFF]/10 text-[#2D8CFF] hover:bg-[#2D8CFF]/20 rounded-xl text-[11px] font-extrabold transition-colors uppercase tracking-wider"><i class="ph-fill ph-video-camera text-base"></i> Zoom Meeting</a>` : '';
+            
+            let n = isPersonal ? `<textarea oninput="localStorage.setItem('note-${state.selectedStudent.id}-${p.num}-${p.subj}', this.value)" placeholder="Додати нотатку..." class="mt-3 w-full p-3 text-[11px] bg-slate-50 dark:bg-zinc-800/50 rounded-xl outline-none border border-transparent focus:border-indigo-300 dark:focus:border-indigo-500/50 h-16 resize-none custom-scroll transition-colors font-medium text-slate-600 dark:text-slate-300 placeholder-slate-400/70 block">${localStorage.getItem(`note-${state.selectedStudent.id}-${p.num}-${p.subj}`) || ''}</textarea>` : '';
+            
+            let hwHtml = '';
+            if (hwContext && hwContext.isMainTab) {
+                const currentHwList = globalHomeworks.filter(h => h.subj === p.subj && h.week === hwContext.week && h.day === hwContext.day && h.num === p.num);
+                
+                if (currentHwList.length > 0) {
+                    hwHtml += `<div class="mt-4 space-y-2">`;
+                    currentHwList.forEach(h => {
+                        const authorObj = students.find(s => s.name === h.author);
+                        const starostaBadge = authorObj && authorObj.isStarosta ? `<span class="text-amber-500 text-[9px] ml-1 font-bold uppercase">Староста</span>` : '';
+                        
+                        const canDelete = state.selectedStudent && (state.selectedStudent.name === h.author || state.selectedStudent.isStarosta);
+                        const deleteBtn = canDelete ? `<button onclick="deleteHw(${h.id})" class="absolute top-2.5 right-2 w-6 h-6 flex items-center justify-center bg-white dark:bg-zinc-800 text-slate-400 hover:text-red-500 rounded-lg transition shadow-sm border border-slate-200 dark:border-zinc-700 active:scale-90"><i class="ph ph-trash"></i></button>` : '';
+
+                        const deadlineHtml = h.deadline && h.deadline !== 'Не вказано' ? `<div class="text-[9px] font-extrabold tracking-wide text-rose-500 mb-1.5 flex items-center gap-1"><i class="ph ph-clock"></i> ${h.deadline}</div>` : '';
+
+                        hwHtml += `
+                            <div class="bg-indigo-50/50 dark:bg-indigo-500/10 p-3 rounded-2xl border border-indigo-100 dark:border-indigo-500/20 relative pr-10">
+                                ${deleteBtn}
+                                ${deadlineHtml}
+                                <p class="text-[12px] text-slate-700 dark:text-slate-300 font-medium leading-relaxed">${h.text.replace(/\n/g, '<br>')}</p>
+                                <div class="text-[9px] text-slate-500 dark:text-slate-400 mt-2 flex justify-between items-center pt-2 border-t border-indigo-100/50 dark:border-indigo-500/20">
+                                    <span class="font-bold flex items-center"><i class="ph ph-pencil-simple mr-1"></i> ${h.author.split(' ')[0]} ${starostaBadge}</span>
+                                    <span class="font-mono">${h.date.split(',')[0]}</span>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    hwHtml += `</div>`;
+                }
+
+                hwHtml += `<button onclick="openHwModal('${p.subj}', '${hwContext.week}', '${hwContext.day}', ${p.num})" class="mt-3 w-full py-2.5 bg-slate-50 dark:bg-zinc-800/50 text-slate-500 dark:text-slate-400 text-[10px] font-extrabold uppercase tracking-wide rounded-xl transition border border-dashed border-slate-300 dark:border-zinc-700 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 flex items-center justify-center gap-2"><i class="ph ph-plus"></i> Додати ДЗ</button>`;
+            }
+
+            const c = p.type === 'general' ? 'pair-general' : (p.type === 'lang' ? 'pair-lang' : 'pair-elective');
+            return `<div class="pair-card pair-item ${c} p-5 shadow-sm"><div class="flex justify-between items-center text-[9px] font-extrabold uppercase tracking-wider text-slate-400 mb-2"><span>${p.num} ПАРА • ${p.time}</span><span class="px-2 py-0.5 bg-white dark:bg-zinc-800 rounded-md border border-slate-100 dark:border-zinc-700 shadow-sm">${p.type}</span></div><div class="text-base font-bold leading-tight text-slate-800 dark:text-zinc-100 tracking-tight">${displaySubj}</div>${z}${n}${hwHtml}</div>`;
+        }
+
+        // --- ДЗ ТА МАТЕРІАЛИ (Логіка збережена) ---
+        function openHwModal(subj, week, day, num) {
+            currentHwContext = { subj, week, day, num };
+            document.getElementById('hw-modal').classList.remove('hidden');
+            document.getElementById('hw-textarea').value = '';
+            document.getElementById('hw-deadline').value = '';
+            document.getElementById('hw-modal-title').innerText = `${day}, ${num} пара: ${subj}`;
+            setTimeout(() => document.getElementById('hw-textarea').focus(), 100);
+        }
+
+        function closeHwModal() { document.getElementById('hw-modal').classList.add('hidden'); currentHwContext = null; }
+
+        function saveHw() {
+            const text = document.getElementById('hw-textarea').value.trim();
+            if(!text) return;
+            const deadline = document.getElementById('hw-deadline').value.trim() || 'Не вказано';
+            const newHw = {
+                id: Date.now(), ...currentHwContext, text: text, deadline: deadline,
+                author: state.selectedStudent.name,
+                date: new Date().toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+            };
+            globalHomeworks.unshift(newHw);
+            localStorage.setItem('portal-homeworks', JSON.stringify(globalHomeworks));
+            closeHwModal();
+            renderMainTabSchedule(); 
+            if(state.view === 'homework') renderHomeworkHistory(); 
+        }
+
+        function deleteHw(id) {
+            globalHomeworks = globalHomeworks.filter(hw => hw.id !== id);
+            localStorage.setItem('portal-homeworks', JSON.stringify(globalHomeworks));
+            renderMainTabSchedule();
+            if (state.view === 'homework') renderHomeworkHistory();
+        }
+
+        function renderHomeworkHistory() {
+            const list = document.getElementById('homework-history-list');
+            list.innerHTML = '';
+            if (globalHomeworks.length === 0) {
+                list.innerHTML = `<div class="text-center p-12 text-slate-400 text-sm font-bold border-2 border-dashed border-slate-200 dark:border-zinc-800 rounded-[2rem]">Тут поки порожньо.</div>`;
+                return;
+            }
+            globalHomeworks.forEach(hw => {
+                const item = document.createElement('div');
+                item.className = "bg-card-light dark:bg-card-dark p-6 rounded-[2rem] border border-slate-100 dark:border-zinc-800 shadow-sm transition-all hover:shadow-md relative";
+                
+                const weekLabel = hw.week === 'upper' ? 'Верхній тиждень' : 'Нижній тиждень';
+                const authorObj = students.find(s => s.name === hw.author);
+                const starostaBadge = authorObj && authorObj.isStarosta ? `<span class="text-amber-500 text-[9px] ml-1 font-bold uppercase">Староста</span>` : '';
+                const canDelete = state.selectedStudent && (state.selectedStudent.name === hw.author || state.selectedStudent.isStarosta);
+                const deleteBtn = canDelete ? `<button onclick="deleteHw(${hw.id})" class="px-3 py-1.5 bg-red-50 text-red-500 dark:bg-red-900/20 rounded-xl text-[10px] font-bold uppercase transition hover:bg-red-100 flex items-center gap-1"><i class="ph ph-trash"></i> Видалити</button>` : '';
+                const deadlineHtml = hw.deadline && hw.deadline !== 'Не вказано' ? `<div class="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400 rounded-xl text-[10px] font-extrabold uppercase tracking-wide"><i class="ph-fill ph-clock"></i> Дедлайн: ${hw.deadline}</div>` : '';
+
+                item.innerHTML = `
+                    <div class="flex flex-col md:flex-row justify-between md:items-start gap-4 mb-4">
+                        <div>
+                            <span class="inline-block px-3 py-1 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-lg text-[10px] font-extrabold uppercase tracking-tight mb-2">${hw.subj}</span>
+                            <div class="text-[11px] font-bold text-slate-500 flex flex-wrap items-center gap-2">
+                                <span>${hw.day}</span> &bull; <span>${hw.num} пара</span> &bull; <span>${weekLabel}</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span class="text-[10px] font-mono font-medium text-slate-400 bg-slate-50 dark:bg-zinc-800 px-3 py-1.5 rounded-xl border border-slate-100 dark:border-zinc-700">${hw.date}</span>
+                            ${deleteBtn}
+                        </div>
+                    </div>
+                    <div class="text-sm font-medium text-slate-800 dark:text-zinc-200 mb-5 bg-slate-50 dark:bg-zinc-950 p-5 rounded-2xl border border-slate-100 dark:border-zinc-800 leading-relaxed">
+                        ${hw.text.replace(/\n/g, '<br>')}
+                        ${deadlineHtml}
+                    </div>
+                    <div class="flex items-center gap-3 border-t border-slate-100 dark:border-zinc-800 pt-4">
+                        <div class="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-black">${hw.author.charAt(0)}</div>
+                        <span class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">${hw.author} ${starostaBadge}</span>
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function openMaterialModal() {
+            document.getElementById('material-modal').classList.remove('hidden');
+            document.getElementById('mat-title').value = '';
+            document.getElementById('mat-url').value = '';
+            document.getElementById('mat-subj').value = 'Загальне';
+        }
+        function closeMaterialModal() { document.getElementById('material-modal').classList.add('hidden'); }
+
+        function saveMaterial() {
+            const titleInput = document.getElementById('mat-title');
+            const urlInput = document.getElementById('mat-url');
+            if(!titleInput.value.trim() || !urlInput.value.trim()) return;
+            
+            let url = urlInput.value.trim();
+            if(!url.startsWith('http')) url = 'https://' + url;
+
+            globalMaterials.unshift({ id: Date.now(), title: titleInput.value.trim(), url: url, subj: document.getElementById('mat-subj').value, author: state.selectedStudent.name, date: new Date().toLocaleDateString('uk-UA') });
+            localStorage.setItem('portal-materials', JSON.stringify(globalMaterials));
+            closeMaterialModal();
+            if(state.view === 'materials') renderMaterials();
+        }
+
+        function deleteMaterial(id) {
+            globalMaterials = globalMaterials.filter(m => m.id !== id);
+            localStorage.setItem('portal-materials', JSON.stringify(globalMaterials));
+            if (state.view === 'materials') renderMaterials();
+        }
+
+        function setMaterialFilter(subj) { currentMaterialFilter = subj; renderMaterials(); }
+
+        function renderMaterials() {
+            const filterContainer = document.getElementById('material-filters');
+            const grid = document.getElementById('materials-grid');
+            const subjectsInUse = ['Всі', 'Загальне', ...new Set(globalMaterials.map(m => m.subj).filter(s => s !== 'Загальне'))].sort();
+            
+            filterContainer.innerHTML = subjectsInUse.map(s => {
+                const activeClass = currentMaterialFilter === s ? 'bg-indigo-600 text-white shadow-md' : 'bg-card-light dark:bg-card-dark text-slate-500 hover:text-slate-800 dark:hover:text-white border-slate-200 dark:border-zinc-700';
+                return `<button onclick="setMaterialFilter('${s}')" class="px-5 py-2.5 rounded-xl border text-[11px] font-bold uppercase transition-all whitespace-nowrap ${activeClass}">${s}</button>`;
+            }).join('');
+
+            grid.innerHTML = '';
+            const filtered = currentMaterialFilter === 'Всі' ? globalMaterials : globalMaterials.filter(m => m.subj === currentMaterialFilter);
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center p-12 text-slate-400 text-sm font-bold border-2 border-dashed border-slate-200 dark:border-zinc-800 rounded-[2rem]">Поки що порожньо.</div>`;
+                return;
+            }
+
+            filtered.forEach(m => {
+                const authorObj = students.find(s => s.name === m.author);
+                const starostaBadge = authorObj && authorObj.isStarosta ? `<span class="text-amber-500 text-[9px] ml-1 font-bold uppercase">Староста</span>` : '';
+                const canDelete = state.selectedStudent && (state.selectedStudent.name === m.author || state.selectedStudent.isStarosta);
+                const deleteBtn = canDelete ? `<button onclick="deleteMaterial(${m.id})" class="absolute top-4 right-4 w-8 h-8 flex items-center justify-center bg-white dark:bg-zinc-800 text-slate-400 hover:text-red-500 rounded-xl transition shadow-sm border border-slate-100 dark:border-zinc-700"><i class="ph ph-trash"></i></button>` : '';
+
+                let iconClass = 'ph-link';
+                let iconColor = 'text-indigo-500';
+                const lowerUrl = m.url.toLowerCase();
+                if(lowerUrl.includes('drive.google') || lowerUrl.includes('docs.google')) { iconClass = 'ph-google-drive-logo'; iconColor = 'text-green-500'; }
+                if(lowerUrl.includes('t.me') || lowerUrl.includes('telegram')) { iconClass = 'ph-telegram-logo'; iconColor = 'text-blue-500'; }
+                if(lowerUrl.includes('zoom.us')) { iconClass = 'ph-video-camera'; iconColor = 'text-blue-500'; }
+                if(lowerUrl.includes('youtube.com') || lowerUrl.includes('youtu.be')) { iconClass = 'ph-youtube-logo'; iconColor = 'text-red-500'; }
+
+                const card = document.createElement('div');
+                card.className = "bg-card-light dark:bg-card-dark p-6 rounded-[2rem] border border-slate-100 dark:border-zinc-800 shadow-sm hover:shadow-float transition-all relative flex flex-col h-full";
+                
+                card.innerHTML = `
+                    ${deleteBtn}
+                    <div class="mb-5">
+                        <span class="inline-block px-2.5 py-1 bg-slate-50 dark:bg-zinc-800 border border-slate-100 dark:border-zinc-700 rounded-lg text-[9px] font-extrabold uppercase text-indigo-600 dark:text-indigo-400 mb-4">${m.subj}</span>
+                        <h3 class="font-extrabold text-lg leading-tight text-slate-800 dark:text-zinc-100 pr-10 flex items-start gap-2"><i class="ph-fill ${iconClass} ${iconColor} mt-1 text-xl shrink-0"></i> ${m.title}</h3>
+                    </div>
+                    <div class="mt-auto pt-5 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <div class="w-8 h-8 rounded-full bg-slate-100 dark:bg-zinc-800 flex items-center justify-center text-xs font-black text-slate-500">${m.author.charAt(0)}</div>
+                            <div class="flex flex-col">
+                                <span class="text-[10px] font-bold text-slate-700 dark:text-slate-300 flex items-center">${m.author.split(' ')[0]} ${starostaBadge}</span>
+                                <span class="text-[9px] font-mono text-slate-400 mt-0.5">${m.date}</span>
+                            </div>
+                        </div>
+                        <a href="${m.url}" target="_blank" class="px-4 py-2 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 rounded-xl text-[10px] font-extrabold uppercase hover:bg-indigo-100 transition flex items-center gap-1"><i class="ph-bold ph-arrow-square-out text-sm"></i> Відкрити</a>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // --- ІНШЕ ---
+        function updateLiveStatus() {
+            const now = new Date();
+            const days = ["Неділя", "Понеділок", "Вівторок", "Середа", "Четвер", "П'ятниця", "Субота"];
+            const curDay = days[now.getDay()];
+            const time = now.toTimeString().slice(0,5);
+            let cur = null, nxt = null;
+            for(let i=0; i<timeSlots.length; i++) {
+                if(time >= timeSlots[i].start && time <= timeSlots[i].end) { cur = {...timeSlots[i], idx: i+1}; break; }
+                if(time < timeSlots[i].start) { nxt = {...timeSlots[i], idx: i+1}; break; }
+            }
+            const el = document.getElementById('current-pair-text');
+            const timerEl = document.getElementById('elapsed-timer');
+            const label = document.getElementById('timer-label');
+            const today = (scheduleData[state.genWeek] || []).find(d => d.day === curDay);
+            if(cur) {
+                label.innerText = "До кінця пари";
+                const subj = today?.pairs.find(p => p.num === cur.idx)?.subj || "Заняття";
+                el.innerHTML = `<span class='font-medium opacity-60 mr-2'>${cur.idx} Пара:</span> ${subj}`;
+                timerEl.innerText = calculateDiff(cur.end, now);
+            } else if(nxt) {
+                label.innerText = "До початку пари";
+                const s = today?.pairs.find(p => p.num === nxt.idx)?.subj || "...";
+                el.innerHTML = `<span class='font-medium opacity-60 mr-2'>Наступна (${nxt.idx} пара):</span> ${s}`;
+                timerEl.innerText = calculateDiff(nxt.start, now);
+            } else {
+                label.innerText = "Поточний час";
+                el.innerHTML = `<span class='opacity-50 italic'>Пари завершено ☕</span>`;
+                timerEl.innerText = now.toLocaleTimeString('uk-UA');
+            }
+        }
+
+        function calculateDiff(t, now) {
+            const [h,m] = t.split(':').map(Number);
+            const tgt = new Date(now); tgt.setHours(h,m,0,0);
+            const d = Math.max(0, Math.floor((tgt-now)/1000));
+            return `${Math.floor(d/3600).toString().padStart(2,'0')}:${Math.floor((d%3600)/60).toString().padStart(2,'0')}:${(d%60).toString().padStart(2,'0')}`;
+        }
+
+        function renderRegister() {
+            const body = document.getElementById('reg-table-body'); body.innerHTML = '';
+            const q = document.getElementById('global-search').value.toLowerCase();
+            const l = document.getElementById('lang-filter').value;
+            students.filter(s => s.name.toLowerCase().includes(q) && (l === 'all' || s.electives.includes(l))).forEach((s, i) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 dark:hover:bg-zinc-800/50 transition-colors group";
+                const b = s.electives.map(e => `<span class="px-2.5 py-1 rounded-lg text-[9px] font-extrabold uppercase border ${discColors[e] || 'bg-slate-100'}">${e}</span>`).join(' ');
+                const starostaBadge = s.isStarosta ? `<span class="ml-2 px-1.5 py-0.5 bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 text-[9px] font-bold uppercase rounded-md border border-amber-200 dark:border-amber-800 inline-flex">Староста</span>` : '';
+                tr.innerHTML = `<td class="p-4 text-xs font-bold text-slate-400 w-10 text-center">${i+1}</td><td class="p-4 font-bold text-sm text-slate-800 dark:text-zinc-200 group-hover:text-indigo-600 transition-colors">${s.name} ${starostaBadge}</td><td class="p-4 flex flex-wrap gap-1.5">${b}</td>`;
+                body.appendChild(tr);
+            });
+        }
+
+        function setWeek(w, type) {
+            if(type === 'general') { state.genWeek = w; renderGeneralSchedule(); }
+            else { state.week = w; renderPersonalSchedule(); }
+            updateWeekSelectors();
+        }
+
+        function updateWeekSelectors() {
+            const weeks = [24, 25, 26, 27];
+            const weekLabels = { 24: "1-ша", 25: "2-га", 26: "3-тя", 27: "4-та" };
+            const make = (target, type) => weeks.map(w => {
+                const act = target === w;
+                const cls = act ? "bg-card-light dark:bg-card-dark shadow-sm font-extrabold text-slate-800 dark:text-white" : "text-slate-500 font-bold hover:text-slate-800";
+                return `<button onclick="event.stopPropagation(); setWeek(${w}, '${type}')" class="px-4 py-2.5 rounded-xl text-[11px] uppercase transition-all flex-shrink-0 min-w-[64px] ${cls}">${weekLabels[w]}</button>`;
+            }).join('');
+            const genSel = document.getElementById('week-selector-gen');
+            const persSel = document.getElementById('week-selector-pers');
+            if(genSel) genSel.innerHTML = make(state.genWeek, 'general');
+            if(persSel) persSel.innerHTML = make(state.week, 'personal');
+        }
+
+        function renderGeneralSchedule() {
+            const grid = document.getElementById('general-schedule-grid'); grid.innerHTML = '';
+            (scheduleData[state.genWeek] || []).forEach(day => {
+                const card = document.createElement('div');
+                card.className = "bg-card-light dark:bg-card-dark rounded-3xl p-6 md:p-8 border border-slate-100 dark:border-zinc-800 shadow-sm flex flex-col";
+                card.innerHTML = `<div class="flex justify-between items-center mb-5 border-b border-slate-100 dark:border-zinc-800 pb-4"><h3 class="font-extrabold text-indigo-500 text-xl uppercase tracking-tight flex items-center gap-3"><div class="w-2 h-6 rounded-full bg-indigo-500/30"></div>${day.day}</h3><span class="text-[11px] font-mono font-bold text-slate-400 px-3 py-1 bg-slate-50 dark:bg-zinc-800 rounded-lg">${day.date}</span></div><div class="space-y-4 flex-grow">${day.pairs.map(p => renderPair(p, true)).join('')}</div>`;
+                grid.appendChild(card);
+            });
+            updateWeekSelectors();
+        }
+
+        function handleSearch() { renderRegister(); }
+    </script>
+</body>
+</html>
